@@ -237,6 +237,95 @@ class Product {
     }
   }
 
+  async getProductBySearch(req, res) {
+    let { title, description, maxPrice } = req.body;
+
+    // Validate maxPrice - required field
+    if (!maxPrice || maxPrice === "") {
+      return res.status(400).json({ 
+        success: false, 
+        error: "maxPrice is required" 
+      });
+    }
+
+    // Validate maxPrice is a valid number
+    const maxPriceNum = parseFloat(maxPrice);
+    if (isNaN(maxPriceNum) || maxPriceNum < 0) {
+      return res.status(400).json({ 
+        success: false, 
+        error: "maxPrice must be a valid positive number" 
+      });
+    }
+
+    try {
+      // Build query object
+      let query = {
+        pPrice: { $lte: maxPriceNum }
+      };
+
+      // Add title search if provided (search by product name)
+      if (title && title.trim() !== "") {
+        query.pName = { $regex: title, $options: "i" };
+      }
+
+      // Add description search if provided (can be used for category or description search)
+      // If description looks like a category name, search by category
+      // Otherwise search by product description
+      if (description && description.trim() !== "") {
+        // Try to find category first
+        const categoryModel = require("../models/categories");
+        const category = await categoryModel.findOne({
+          cName: { $regex: description, $options: "i" }
+        });
+        
+        if (category) {
+          // If category found, filter by category
+          query.pCategory = category._id;
+        } else {
+          // Otherwise search in product description
+          query.pDescription = { $regex: description, $options: "i" };
+        }
+      }
+
+      // Execute query
+      let products = await productModel
+        .find(query)
+        .populate("pCategory", "cName")
+        .sort({ pPrice: -1 });
+
+      // Format response according to specification
+      // Include all product fields for frontend compatibility
+      const items = products.map((product) => ({
+        id: product._id.toString(),
+        title: product.pName,
+        price: product.pPrice,
+        // Include full product object for frontend compatibility
+        _id: product._id,
+        pName: product.pName,
+        pDescription: product.pDescription,
+        pPrice: product.pPrice,
+        pImages: product.pImages,
+        pCategory: product.pCategory,
+        pRatingsReviews: product.pRatingsReviews || [],
+        pQuantity: product.pQuantity,
+        pOffer: product.pOffer,
+        pStatus: product.pStatus,
+      }));
+
+      return res.json({
+        success: true,
+        items: items,
+        count: items.length,
+      });
+    } catch (err) {
+      console.error("Error in getProductBySearch:", err);
+      return res.status(500).json({ 
+        success: false, 
+        error: "An unexpected error occurred while searching products" 
+      });
+    }
+  }
+
   async getWishProduct(req, res) {
     let { productArray } = req.body;
     if (!productArray) {

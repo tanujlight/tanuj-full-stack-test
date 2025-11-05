@@ -27,8 +27,8 @@
     "react-scripts": "3.4.1"
   },
   "scripts": {
-    "start": "set NODE_OPTIONS=--openssl-legacy-provider && concurrently \"react-scripts start\" \"node ./server/app.js\"",
-    "build": "set NODE_OPTIONS=--openssl-legacy-provider && react-scripts build",
+    "start": "NODE_OPTIONS=--openssl-legacy-provider concurrently \"NODE_OPTIONS=--openssl-legacy-provider react-scripts start\" \"node ./server/app.js\"",
+    "build": "NODE_OPTIONS=--openssl-legacy-provider react-scripts build",
     "test": "react-scripts test",
     "db:seed": "node ./server/seeder",
     "db:unseed": "node ./server/seeder -d",
